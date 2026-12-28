@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { isCrmConfigured, sendLeadToCrm } from "@/lib/server/crm";
 import { isDatabaseConfigured } from "@/lib/server/db";
 import { insertLead, markLeadForwarded } from "@/lib/server/leads";
 
@@ -19,7 +21,10 @@ const ALLOWED_FIELDS = [
 
 const MAX_LENGTH = 500;
 
-/** Receives leads from the landing page forms, stores them for the admin panel and forwards them to the CRM webhook. */
+/** Leaves room for the CRM retries, which run after the response. */
+export const maxDuration = 60;
+
+/** Receives leads from the landing page forms, stores them for the admin panel and forwards them to the Ceratec CRM. */
 export async function POST(request: Request) {
   let body: unknown;
   try {
@@ -41,14 +46,11 @@ export async function POST(request: Request) {
   if ((lead.name ?? "").length < 2 || !/^[6-9]\d{9}$/.test(lead.phone ?? "") || !lead.consent) {
     return Response.json({ ok: false, error: "invalid_fields" }, { status: 422 });
   }
-  lead.received_at = new Date().toISOString();
 
-  const endpoint = process.env.LEAD_WEBHOOK_URL;
   const databaseConfigured = isDatabaseConfigured();
-  if (!endpoint && !databaseConfigured) {
-    console.warn("Neither DATABASE_URL nor LEAD_WEBHOOK_URL is set; lead was not saved.", { source: lead.source });
-    return Response.json({ ok: true, stored: false, forwarded: false });
-  }
+  const crmConfigured = isCrmConfigured();
+  if (!crmConfigured) console.warn("CRM is not configured; lead was not sent to it.");
+  if (!databaseConfigured && !crmConfigured) return Response.json({ ok: true, stored: false });
 
   let leadId: string | null = null;
   if (databaseConfigured) {
@@ -59,25 +61,25 @@ export async function POST(request: Request) {
     }
   }
 
-  let forwarded = false;
-  if (endpoint) {
-    try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(lead),
-      });
-      if (!res.ok) throw new Error(`Webhook responded ${res.status}`);
-      forwarded = true;
-      if (leadId) await markLeadForwarded(leadId).catch((error) => console.error("Marking lead forwarded failed", error));
-    } catch (error) {
-      console.error("Lead webhook failed", error);
-    }
+  // Saved: respond now and send to the CRM in the background.
+  if (leadId) {
+    if (crmConfigured) after(() => forwardLead(leadId, lead));
+    return Response.json({ ok: true, stored: true });
   }
 
-  // The visitor only sees an error when the lead was lost everywhere.
-  if (!leadId && !forwarded) {
-    return Response.json({ ok: false, error: "save_failed" }, { status: 502 });
+  // Not saved: the CRM is the only copy, so the visitor sees an error if it fails too.
+  if (await sendLeadToCrm(lead)) return Response.json({ ok: true, stored: false });
+  return Response.json({ ok: false, error: "save_failed" }, { status: 502 });
+}
+
+async function forwardLead(id: string, lead: Record<string, string>) {
+  if (!(await sendLeadToCrm(lead))) {
+    console.error(`Lead ${id} was not accepted by the CRM`);
+    return;
   }
-  return Response.json({ ok: true, stored: Boolean(leadId), forwarded });
+  try {
+    await markLeadForwarded(id);
+  } catch (error) {
+    console.error("Marking lead forwarded failed", error);
+  }
 }

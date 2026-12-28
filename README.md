@@ -25,12 +25,25 @@ npm run dev                  # http://localhost:3000
 | ---------------------- | --------------------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_SITE_URL` | Public URL of the site, used for absolute Open Graph image URLs.                              |
 | `DATABASE_URL`         | PostgreSQL connection string (Neon, Supabase, Vercel Postgres, RDS...). Leads are stored here and shown in the admin panel. |
-| `LEAD_WEBHOOK_URL`     | Optional CRM / webhook that also receives every lead as JSON.                                  |
+| `LEAD_WEBHOOK_URL`     | Ceratec CRM webhook URL for this project (keep the trailing slash).                            |
+| `LEAD_WEBHOOK_TOKEN`   | Secret sent to the CRM as `X-Webhook-Token`. Leads go to the CRM only when both are set.       |
 | `ADMIN_EMAIL`          | Admin panel login email.                                                                      |
 | `ADMIN_PASSWORD`       | Admin panel password. Use a long, unique one.                                                 |
 | `ADMIN_SESSION_SECRET` | 32+ character random string that signs the admin session cookie. Changing it signs everyone out. |
 
-Set at least one of `DATABASE_URL` or `LEAD_WEBHOOK_URL` in production; with neither, leads are accepted but only logged. A form submission only fails for the visitor when the lead could be saved nowhere.
+Set `DATABASE_URL`, the CRM pair, or both in production; with neither, leads are accepted but only logged. A form submission only fails for the visitor when the lead could be saved nowhere.
+
+## CRM integration
+
+`lib/server/crm.ts` sends each lead to the Ceratec CRM from the server.
+
+- **Timing**: when the lead is saved in Postgres, the CRM call runs after the response, so the visitor does not wait. If the lead could not be saved, the CRM call runs before the response.
+- **Source**: `utm_source` is mapped to `facebook`, `instagram`, `google` or `website` (Taboola and anything unknown). Without a known `utm_source`, `gclid` means `google` and `fbclid` means `facebook`.
+- **Message**: visit request and date, configuration, variant, early advantage and form name.
+- **Tracking**: `utm_source`, `utm_campaign`, `utm_medium`, `utm_display`, `utm_term`, `gclid`, `fbclid`. The CRM has no `utm_content` field, so it stays in the admin panel only.
+- **Retries**: up to 3 attempts on timeouts, network errors and 5xx. Leads that were not accepted show "Sent to CRM webhook: No" in the admin panel and are not resent automatically.
+
+Meta instant-form leads do not pass through this site, so `meta_lead_id` is not sent from here.
 
 ## Leads admin panel
 
@@ -50,7 +63,7 @@ app/
   layout.tsx            Fonts (next/font), global CSS, base metadata
   page.tsx              Landing page: metadata, JSON-LD and section order
   thank-you/            Post-submission page (personalised via ?name=&intent=visit)
-  api/lead/route.ts     Validates leads, stores them in Postgres and forwards them to LEAD_WEBHOOK_URL
+  api/lead/route.ts     Validates leads, stores them in Postgres and sends them to the CRM
   admin/                Leads admin panel (login, dashboard, leads list/detail, CSV export)
   globals.css           Full stylesheet
 components/
