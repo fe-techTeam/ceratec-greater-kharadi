@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Gtm } from "@/components/Gtm";
 import { LandingMotion } from "@/components/landing/LandingMotion";
 import { LandingProvider } from "@/components/landing/LandingProvider";
 import { MobileMenu, Nav } from "@/components/landing/Nav";
@@ -67,6 +68,7 @@ const JSON_LD = {
 export default function Home() {
   return (
     <LandingProvider>
+      <Gtm />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
       <Loader />
       <CursorAndGrain />
