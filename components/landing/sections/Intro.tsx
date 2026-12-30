@@ -1,6 +1,6 @@
 import { BrandMark } from "@/components/Brand";
 import { FILM_FRAMES, FILM_LINES, MANIFESTO, MANIFESTO_EMPHASIS, MARQUEE_ITEMS, TRINITY } from "@/lib/content";
-import { WhatsAppLink } from "../Actions";
+import { DrawerButton } from "../Actions";
 import { SilkCanvas } from "../SilkCanvas";
 import { Chars, Words } from "../Words";
 
@@ -91,13 +91,10 @@ export function Hero() {
             <span>from</span> <strong>&#8377;78.99 Lacs*</strong>
           </p>
           <div className="hero__ctas">
-            <a href="#enquire" className="btn btn--light" data-hover>
+            <DrawerButton className="btn btn--light">
               <span>Get Price Sheet</span>
               <i>&rarr;</i>
-            </a>
-            <WhatsAppLink className="hero__wa" hover>
-              or WhatsApp us
-            </WhatsAppLink>
+            </DrawerButton>
           </div>
         </div>
       </div>
