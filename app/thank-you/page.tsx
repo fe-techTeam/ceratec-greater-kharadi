@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
 import { CurrentYear } from "@/components/CurrentYear";
+import { Gtm } from "@/components/Gtm";
 import { CERATEC_URL, PHONE_DISPLAY, PHONE_TEL, whatsappLink } from "@/lib/site";
 import { ThankYouTracker } from "./ThankYouTracker";
 
@@ -16,6 +17,7 @@ const delay = (d: string) => ({ "--d": d }) as CSSProperties;
 export default function ThankYouPage({ searchParams }: PageProps<"/thank-you">) {
   return (
     <div className="ty">
+      <Gtm />
       <header className="ty__nav">
         <Brand href="/" />
         <Link href="/" className="ty__back">
