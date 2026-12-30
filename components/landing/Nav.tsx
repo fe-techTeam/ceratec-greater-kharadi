@@ -4,7 +4,7 @@ import type { CSSProperties, MouseEvent } from "react";
 import { Brand } from "@/components/Brand";
 import { MENU_LINKS, NAV_LINKS } from "@/lib/content";
 import { PHONE_DISPLAY, PHONE_TEL } from "@/lib/site";
-import { WhatsAppLink } from "./Actions";
+import { DrawerButton, WhatsAppLink } from "./Actions";
 import { useLanding } from "./LandingProvider";
 
 export function Nav() {
@@ -20,12 +20,9 @@ export function Nav() {
         ))}
       </nav>
       <div className="nav__cta">
-        <a href={PHONE_TEL} className="nav__phone" data-hover>
-          <span>Call</span> {PHONE_DISPLAY}
-        </a>
-        <a href="#enquire" className="btn btn--red btn--sm" data-hover>
+        <DrawerButton className="btn btn--red btn--sm">
           <span>Enquire</span>
-        </a>
+        </DrawerButton>
         <button
           type="button"
           className="nav__burger"
